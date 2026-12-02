@@ -84,8 +84,8 @@ export function Wrapped() {
     setnote('')
     try {
       const blob = kind === 'image'
-        ? await image(target, size.width, size.height, false)
-        : await video(target, size.width, size.height, loop, setprogress, false)
+        ? await image(target, size.width, size.height)
+        : await video(target, size.width, size.height, loop, setprogress)
       const ext = kind === 'image' ? 'png' : blob.type.includes('mp4') ? 'mp4' : 'webm'
       save(blob, `WRAPPED ${new Date().getFullYear()}.${ext}`)
     } catch {
