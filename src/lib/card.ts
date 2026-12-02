@@ -401,7 +401,7 @@ export class Card {
       title(name, x, y0)
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
-        const y = y0 + h * 0.036 + index * h * 0.029
+        const y = y0 + h * 0.034 + index * h * 0.026
         ctx.font = `700 ${h * 0.0175}px ${face.stack}`
         ctx.fillStyle = white(0.45)
         ctx.textAlign = 'left'
@@ -413,11 +413,21 @@ export class Card {
 
     const rows1 = rows(total.artists)
     const rows2 = rows(total.songs)
-    list(rows1, pad, h * 0.545, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS', left)
-    list(rows2, gap, h * 0.545, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS', right)
+    if (total.services.length) {
+      title('PLATFORMS', pad, h * 0.505)
+      const icon = h * 0.022
+      let at = pad
+      for (const item of total.services) {
+        mark(ctx, item.icon, at, h * 0.52, icon, white(0.62))
+        at += icon * 1.45
+      }
+    }
+
+    list(rows1, pad, h * 0.585, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS', left)
+    list(rows2, gap, h * 0.585, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS', right)
 
     const stat = h * 0.048
-    title('MINUTES LISTENED', pad, h * 0.742)
+    title('MINUTES LISTENED', pad, h * 0.762)
     let size = stat
     const minutes = total.minutes > 0 ? digits(total.minutes) : '—'
     ctx.font = `700 ${size}px ${face.stack}`
@@ -427,9 +437,9 @@ export class Card {
     }
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
-    ctx.fillText(minutes, pad, h * 0.798)
+    ctx.fillText(minutes, pad, h * 0.812)
 
-    title('TOP GENRE', gap, h * 0.742)
+    title('TOP GENRE', gap, h * 0.762)
     let scale = h * 0.032
     const genre = total.genre || '—'
     ctx.font = `700 ${scale}px ${face.stack}`
@@ -438,15 +448,8 @@ export class Card {
       ctx.font = `700 ${scale}px ${face.stack}`
     }
     ctx.fillStyle = '#fff'
-    ctx.fillText(clip(ctx, genre, right), gap, h * 0.798)
+    ctx.fillText(clip(ctx, genre, right), gap, h * 0.812)
 
-    const icon = h * 0.022
-    const wide = total.services.length * icon + Math.max(0, total.services.length - 1) * icon * 0.45
-    let at = w / 2 - wide / 2
-    for (const item of total.services) {
-      mark(ctx, item.icon, at, h * 0.508, icon, white(0.6))
-      at += icon * 1.45
-    }
 
     ctx.textAlign = 'right'
     ctx.font = `700 ${h * 0.026}px ${face.stack}`
