@@ -28,15 +28,44 @@
   text-decoration: none;
 }
 
-.brand {
-  padding: 0 22px;
+.brandcell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 18px 0 22px;
   border-right: 1px solid var(--line);
+}
+
+.brand {
   color: var(--strong);
   font-family: 'Clash Display', sans-serif;
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -1px;
+}
+
+.pagenav {
+  padding: 4px 7px 3px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: .5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pagenav:hover {
+  border-color: var(--edge);
+  color: var(--ink);
+}
+
+.pagenav.active {
+  border-color: var(--marker);
+  background: var(--marker);
+  color: var(--paper);
 }
 
 .search {
@@ -221,6 +250,66 @@
 .side > .group:not(:first-child) {
   padding-top: 10px;
   border-top: 1px solid var(--line);
+}
+
+.side > .group > .subgroup {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 18px;
+  border-top: 1px solid var(--rowline);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.field span {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: .55px;
+  white-space: nowrap;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.field input::placeholder {
+  color: var(--fill);
+}
+
+.field:focus-within {
+  background: var(--hover);
+}
+
+.svcname {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.svcicon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: currentColor;
+  opacity: .55;
 }
 
 .sidelabel {
@@ -468,10 +557,17 @@ audio {
     display: none;
   }
 
-  .brand {
+  .brandcell {
     grid-column: 1;
-    padding: 0 12px;
+    padding: 0 10px 0 12px;
+  }
+
+  .brand {
     font-size: 22px;
+  }
+
+  .pagenav {
+    font-size: 8px;
   }
 
   .find {
@@ -484,7 +580,7 @@ audio {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .head.mobileopen .brand {
+  .head.mobileopen .brandcell {
     display: none;
   }
 
@@ -612,6 +708,15 @@ audio {
     inset: 0 auto 0 0;
     width: 3px;
     height: auto;
+  }
+
+  .mobile-panel > .field {
+    min-height: 44px;
+    padding: 0 15px;
+  }
+
+  .mobile-panel > .subgroup {
+    border-top: 0;
   }
 
   .mobile-panel[data-panel="export"] {

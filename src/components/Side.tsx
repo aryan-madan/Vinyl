@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Tune } from '../lib/data'
 import { backs, ratios, views } from '../lib/views'
 import { faces } from '../lib/faces'
+import { Tabs } from './Tabs'
 
 type Props = {
   tune: Tune | null
@@ -48,27 +49,9 @@ const mobileTabs = [
 
 export function Side({ tune, busy, note, view, setview, back, setback, finish, setfinish, type, settype, frame, setframe, spin, setspin, songon, setsongon, artiston, setartiston, loop, setloop, progress, run }: Props) {
   const [mobileTab, setmobileTab] = useState('layout')
-  const tabs = useRef<HTMLElement>(null)
-
-  function tabKeydown(event: React.KeyboardEvent<HTMLElement>) {
-    const tablist = tabs.current
-    if (!tablist) return
-    const index = mobileTabs.findIndex((tab) => tab.key === mobileTab)
-    let next = index
-    if (event.key === 'ArrowRight') next = (index + 1) % mobileTabs.length
-    else if (event.key === 'ArrowLeft') next = (index - 1 + mobileTabs.length) % mobileTabs.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = mobileTabs.length - 1
-    else return
-    event.preventDefault()
-    setmobileTab(mobileTabs[next].key)
-    tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
-  }
   return (
     <aside className="side">
-      <nav className="mobile-tabs" ref={tabs} role="tablist" aria-label="Artwork settings" onKeyDown={tabKeydown}>
-        {mobileTabs.map((tab) => <button className={`mobile-tab ${mobileTab === tab.key ? 'active' : ''}`} id={`mobile-tab-${tab.key}`} key={tab.key} type="button" role="tab" tabIndex={mobileTab === tab.key ? 0 : -1} aria-selected={mobileTab === tab.key} aria-controls={`mobile-panel-${tab.key}`} onClick={() => setmobileTab(tab.key)}>{tab.label}</button>)}
-      </nav>
+      <Tabs tabs={mobileTabs} active={mobileTab} setactive={setmobileTab} />
       <section className={`group mobile-panel ${mobileTab === 'layout' ? 'mobile-active' : ''}`} data-panel="layout" id="mobile-panel-layout" role="tabpanel" aria-labelledby="mobile-tab-layout">
         <h2>LAYOUT</h2>
         {views.map((item, idx) => <button className={`listrow ${view === idx ? 'active' : ''}`} key={item.key} onClick={() => setview(idx)}><span>{item.name.toUpperCase()}</span></button>)}

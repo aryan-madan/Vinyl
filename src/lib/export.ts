@@ -1,6 +1,15 @@
-import type { Stage } from './stage'
-
 const TYPES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm']
+
+export type Shot = {
+  canvas: HTMLCanvasElement
+  cap: number
+  size: (width: number, height: number) => void
+  draw: () => void
+  restore: () => void
+  rewind: () => void
+  span: (loops: number) => number
+  turned: () => number
+}
 
 function drawBrand(ctx: CanvasRenderingContext2D, width: number, height: number) {
   const unit = Math.min(width, height)
@@ -20,67 +29,67 @@ function drawBrand(ctx: CanvasRenderingContext2D, width: number, height: number)
   ctx.restore()
 }
 
-export async function image(stage: Stage, width: number, height: number): Promise<Blob> {
-  stage.size(width, height)
-  stage.draw()
+export async function image(shot: Shot, width: number, height: number, brand = true): Promise<Blob> {
+  shot.size(width, height)
+  shot.draw()
   try {
     const output = document.createElement('canvas')
     output.width = width
     output.height = height
     const ctx = output.getContext('2d')
     if (!ctx) throw new Error('canvas unavailable')
-    ctx.drawImage(stage.canvas, 0, 0, width, height)
-    drawBrand(ctx, width, height)
+    ctx.drawImage(shot.canvas, 0, 0, width, height)
+    if (brand) drawBrand(ctx, width, height)
     return await new Promise((done, fail) => {
       output.toBlob((blob) => blob ? done(blob) : fail(new Error('empty')), 'image/png')
     })
   } finally {
-    stage.restore()
+    shot.restore()
   }
 }
 
-export async function video(stage: Stage, width: number, height: number, loops: number, progress: (value: number) => void) {
+export async function video(shot: Shot, width: number, height: number, loops: number, progress: (value: number) => void, brand = true) {
   if (typeof MediaRecorder === 'undefined') throw new Error('unsupported')
   const type = TYPES.find((item) => MediaRecorder.isTypeSupported(item))
   if (!type) throw new Error('unsupported')
-  stage.size(width, height)
-  stage.rewind()
-  const limit = Math.PI * 2 * loops
-  stage.cap = limit
+  shot.size(width, height)
+  shot.rewind()
+  const limit = shot.span(loops)
+  shot.cap = limit
   const bits: Blob[] = []
   const output = document.createElement('canvas')
   output.width = width
   output.height = height
   const ctx = output.getContext('2d')
   if (!ctx) {
-    stage.restore()
+    shot.restore()
     throw new Error('canvas unavailable')
   }
   const render = () => {
-    ctx.drawImage(stage.canvas, 0, 0, width, height)
-    drawBrand(ctx, width, height)
+    ctx.drawImage(shot.canvas, 0, 0, width, height)
+    if (brand) drawBrand(ctx, width, height)
   }
   render()
   let rec: MediaRecorder
   try {
     rec = new MediaRecorder(output.captureStream(60), { mimeType: type, videoBitsPerSecond: 24_000_000 })
   } catch (err) {
-    stage.restore()
+    shot.restore()
     throw err
   }
   rec.ondataavailable = (event) => { if (event.data.size) bits.push(event.data) }
   return new Promise<Blob>((done, fail) => {
     let frame = 0
-    rec.onerror = () => { cancelAnimationFrame(frame); stage.restore(); fail(new Error('recording failed')) }
+    rec.onerror = () => { cancelAnimationFrame(frame); shot.restore(); fail(new Error('recording failed')) }
     rec.onstop = () => {
       cancelAnimationFrame(frame)
-      stage.restore()
+      shot.restore()
       done(new Blob(bits, { type }))
     }
     rec.start()
     const poll = () => {
       render()
-      const value = Math.min(stage.turned() / limit, 1)
+      const value = Math.min(shot.turned() / limit, 1)
       progress(value)
       if (value >= 1) rec.stop()
       else frame = requestAnimationFrame(poll)

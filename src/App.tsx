@@ -5,18 +5,19 @@ import { Foot } from './components/Foot'
 import { View } from './components/View'
 import { image, save, video } from './lib/export'
 import { search, type Tune } from './lib/data'
+import { useTrack } from './lib/track'
 import { backs, ratios, views } from './lib/views'
 import type { Stage } from './lib/stage'
 import './App.css'
 
 function App() {
   const [word, setword] = useState('')
-  const [type, settype] = useState('system')
   const [hits, sethits] = useState<Tune[]>([])
   const [tune, settune] = useState<Tune | null>(null)
   const [view, setview] = useState(0)
   const [back, setback] = useState(0)
   const [finish, setfinish] = useState('color')
+  const [type, settype] = useState('system')
   const [frame, setframe] = useState(0)
   const [spin, setspin] = useState(true)
   const [songon, setsongon] = useState(true)
@@ -27,10 +28,7 @@ function App() {
   const [note, setnote] = useState('')
   const [status, setstatus] = useState('')
   const [expanded, setexpanded] = useState(false)
-  const [playing, setplaying] = useState(false)
-  const [time, settime] = useState(0)
-  const [duration, setduration] = useState(0)
-  const audio = useRef<HTMLAudioElement>(null)
+  const { audio, playing, time, duration, load, toggle, reset, events } = useTrack()
   const stage = useRef<Stage | null>(null)
   const size = ratios[frame]
 
@@ -67,38 +65,7 @@ function App() {
     setword(item.song.toUpperCase())
     setstatus('')
     setnote('')
-    const track = audio.current
-    if (track) {
-      track.pause()
-      track.currentTime = 0
-      setplaying(false)
-      settime(0)
-      setduration(0)
-      if (item.preview) {
-        track.src = item.preview
-        track.load()
-        void track.play().catch(() => setplaying(false))
-      } else {
-        track.removeAttribute('src')
-        track.load()
-      }
-    }
-  }
-
-  function toggle() {
-    const track = audio.current
-    if (!track || !tune?.preview) return
-    if (track.paused) void track.play().catch(() => setplaying(false))
-    else track.pause()
-  }
-
-  function reset() {
-    const track = audio.current
-    if (!track) return
-    track.pause()
-    track.currentTime = 0
-    setplaying(false)
-    settime(0)
+    load(item)
   }
 
   async function run(kind: 'image' | 'video') {
@@ -129,7 +96,7 @@ function App() {
       <section className="space" aria-label="Vinyl and cover preview">
         <View key={size.key} stage={stage} tune={tune} view={views[view].key} back={backs[back].key} finish={finish} type={type} frame={size} spin={spin} songon={songon} artiston={artiston} />
       </section>
-      <audio ref={audio} onPlay={() => setplaying(true)} onPause={() => setplaying(false)} onTimeUpdate={(event) => settime(event.currentTarget.currentTime)} onLoadedMetadata={(event) => setduration(event.currentTarget.duration || 0)} onEnded={() => setplaying(false)} />
+      <audio ref={audio} {...events} />
       <Foot tune={tune} playing={playing} time={time} duration={duration} toggle={toggle} reset={reset} />
     </main>
   )

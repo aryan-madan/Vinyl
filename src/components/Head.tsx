@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import type { Tune } from '../lib/data'
+import { go, here } from '../lib/route'
 
 type Props = {
   word: string
@@ -50,7 +51,10 @@ export function Head({ word, setword, find, expanded, hits, finding, status, pic
 
   return (
     <header className={`head ${open ? 'mobileopen' : ''}`}>
-      <a className="brand" href="#"><span>VINYL</span></a>
+      <div className="brandcell">
+        <a className="brand" href="/" onClick={(event) => go(event, '/')}><span>VINYL</span></a>
+        <a className={`pagenav ${here() === '/wrapped' ? 'active' : ''}`} href="/wrapped" onClick={(event) => go(event, '/wrapped')}>WRAPPED</a>
+      </div>
       <div className="find">
         <label className="search" ref={field}>
           <button className="searchicon" type="button" onClick={click} aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.7" /><path d="m16 16 5 5" /></svg></button>
