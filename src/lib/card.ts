@@ -466,7 +466,7 @@ export class Card {
 
 
     ctx.textAlign = 'right'
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = white(0.78)
     const url = 'VINYL.ARYAN.AM/WRAPPED'
     fit(ctx, url, h * 0.026, 500, face.stack, w - pad * 2)
     ctx.fillText(clip(ctx, url, w - pad * 2), w - pad, h * 0.955)
