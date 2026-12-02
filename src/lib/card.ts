@@ -526,3 +526,5 @@ export class Card {
     this.draw()
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload())
