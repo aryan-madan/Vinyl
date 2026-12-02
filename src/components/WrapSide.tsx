@@ -62,10 +62,13 @@ export function WrapSide({ parts, active, setactive, edit, add, drop, tune, spin
           if (!row) return null
           const count = Number(part.minutes.replace(/[^\d.]/g, ''))
           return (
-            <button className={`listrow ${active === part.key ? 'active' : ''}`} key={part.key} onClick={() => setactive(part.key)}>
-              <span className="svcname"><Icon path={row.icon} />{row.name.toUpperCase()}</span>
-              <span className="rowvalue">{count > 0 ? `${digits(count)} MIN` : '—'}</span>
-            </button>
+            <div className={`listrow svcrow ${active === part.key ? 'active' : ''}`} key={part.key}>
+              <button className="svcpick" type="button" onClick={() => setactive(part.key)}>
+                <span className="svcname"><Icon path={row.icon} />{row.name.toUpperCase()}</span>
+              </button>
+              <span className="rowvalue">{count > 0 ? `${digits(count)} MIN` : ''}</span>
+              <button className="svcdrop" type="button" aria-label={`Remove ${row.name}`} onClick={() => drop(part.key)}>−</button>
+            </div>
           )
         })}
         {!parts.length && <p className="listrow helprow">NO SERVICES YET</p>}

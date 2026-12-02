@@ -426,7 +426,7 @@ export class Card {
     list(rows1, pad, h * 0.585, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS', left)
     list(rows2, gap, h * 0.585, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS', right)
 
-    const stat = h * 0.048
+    const stat = h * 0.032
     title('MINUTES LISTENED', pad, h * 0.762)
     let size = stat
     const minutes = total.minutes > 0 ? digits(total.minutes) : '—'

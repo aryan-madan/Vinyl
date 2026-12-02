@@ -297,6 +297,41 @@
   background: var(--hover);
 }
 
+.svcrow {
+  gap: 8px;
+  padding-right: 10px;
+}
+
+.svcpick {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.svcdrop {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.svcdrop:hover {
+  color: var(--ink);
+}
+
 .svcname {
   display: flex;
   min-width: 0;
