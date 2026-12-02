@@ -1,6 +1,10 @@
-import { CanvasTexture, Clock, Color, DataTexture, DirectionalLight, Mesh, MeshBasicMaterial, NearestFilter, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RGBAFormat, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer } from 'three'
+import { CanvasTexture, Clock, Color, DataTexture, DirectionalLight, Group, Mesh, MeshBasicMaterial, NearestFilter, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RGBAFormat, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer } from 'three'
 import { Disc } from './record'
-import { studio } from './stage'
+import { Sleeve } from './sleeve'
+import { studio, target } from './stage'
+import type { Pose } from './stage'
+import { views } from './views'
+import type { View } from './views'
 import { image } from './palette'
 import { digits } from './stats'
 import type { Total } from './stats'
@@ -114,11 +118,11 @@ function rows(list: string[]) {
   return list.length > 5 ? [...list.slice(0, 4), `+${list.length - 4} MORE`] : list
 }
 
-function marks(w: number, h: number) {
-  const side = Math.min(w * 0.78, h * 0.38)
-  const top = h * 0.09
-  return { side, top, mid: top + side / 2, radius: side * 0.46 }
-}
+const BOX = 0.46
+const TOP = 0.02
+
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
+const KEYS = Object.keys(target(views[0])) as (keyof Pose)[]
 
 function resize(canvas: HTMLCanvasElement, map: CanvasTexture, w: number, h: number) {
   if (canvas.width === w && canvas.height === h) return
@@ -135,7 +139,13 @@ export class Card {
   private scene = new Scene()
   private camera = new PerspectiveCamera(30, 1, 0.1, 60)
   private field: ShaderMaterial
+  private rig = new Group()
   private disc = new Disc()
+  private sleeve = new Sleeve()
+  private now: Pose
+  private goal: Pose
+  private base: View = views[0]
+  private drag: { x: number; y: number } | null = null
   private text: Mesh
   private paper: HTMLCanvasElement
   private papermap: CanvasTexture
@@ -203,11 +213,21 @@ export class Card {
     this.text = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: this.papermap, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
     this.text.renderOrder = 3
 
-    this.disc.rotation.set(0.13, -0.24, 0)
     this.disc.renderOrder = 1
+    this.sleeve.renderOrder = 1
+    this.rig.rotation.order = 'YXZ'
+    this.rig.add(this.sleeve, this.disc)
+    this.now = target(views[0])
+    this.goal = { ...this.now }
     this.camera.position.z = 10
     this.camera.add(this.text)
-    this.scene.add(sky, this.disc, this.camera, key, fill)
+    this.scene.add(sky, this.rig, this.camera, key, fill)
+    this.canvas.addEventListener('pointerdown', this.down)
+    this.canvas.addEventListener('pointermove', this.move)
+    this.canvas.addEventListener('pointerup', this.up)
+    this.canvas.addEventListener('pointercancel', this.up)
+    this.canvas.addEventListener('wheel', this.wheel, { passive: false })
+    this.canvas.addEventListener('dblclick', this.reset)
 
     this.watcher = new ResizeObserver(this.resize)
     this.watcher.observe(holder)
@@ -225,6 +245,7 @@ export class Card {
     const art = image(img)
     this.disc.paint(art, color)
     this.disc.finish('color')
+    this.sleeve.paint(art, color)
     this.art?.dispose()
     this.art = art
     this.field.uniforms.u_tint.value.copy(tier(color, 0.42))
@@ -243,6 +264,13 @@ export class Card {
 
   play(on: boolean) {
     this.spun = on
+  }
+
+  view(key: string) {
+    const found = views.find((item) => item.key === key)
+    if (!found) return
+    this.base = found
+    this.goal = target(found)
   }
 
   frame(width: number, height: number) {
@@ -297,10 +325,17 @@ export class Card {
       const mats = Array.isArray(item.material) ? item.material : [item.material]
       mats.forEach((mat) => mat.dispose())
     })
+    this.canvas.removeEventListener('pointerdown', this.down)
+    this.canvas.removeEventListener('pointermove', this.move)
+    this.canvas.removeEventListener('pointerup', this.up)
+    this.canvas.removeEventListener('pointercancel', this.up)
+    this.canvas.removeEventListener('wheel', this.wheel)
+    this.canvas.removeEventListener('dblclick', this.reset)
     this.papermap.dispose()
     this.art?.dispose()
     this.field.dispose()
     this.disc.dispose()
+    this.sleeve.dispose()
     this.scene.environment?.dispose()
     this.canvas.remove()
   }
@@ -308,19 +343,30 @@ export class Card {
   private shape() {
     const a = this.aspect
     const tan = Math.tan((this.camera.fov * Math.PI) / 360)
-    const { mid, radius } = marks(a, 1)
-    const high = 1 / radius
     this.camera.aspect = a
-    this.camera.position.z = high / (2 * tan)
     this.camera.updateProjectionMatrix()
-    this.disc.position.set(0, (0.5 - mid) * high, 0)
     const view = 2 * tan
     this.text.position.set(0, 0, -1)
     this.text.scale.set(view * a, view, 1)
     const size = this.field.uniforms.u_size.value as Vector2
     size.set(this.canvas.width || 1080, this.canvas.height || 1920)
     const disc = this.field.uniforms.u_disc.value as Vector3
-    disc.set(0, 0.5 - mid, radius)
+    disc.set(0, 0.5 - (TOP + BOX / 2), BOX * 0.5)
+  }
+
+  private apply() {
+    const a = this.aspect
+    const tan = Math.tan((this.camera.fov * Math.PI) / 360)
+    const pose = this.now
+    const high = (Math.max(pose.high / BOX, pose.wide / a) * 1.06) / Math.max(pose.zoom, 0.01)
+    this.camera.position.z = high / (2 * tan)
+    this.camera.updateProjectionMatrix()
+    this.rig.rotation.set(pose.pitch, pose.yaw, pose.roll)
+    this.rig.position.set(pose.ox, pose.oy + (0.5 - (TOP + BOX / 2)) * high, 0)
+    this.disc.position.set(pose.dx, pose.dy, 0)
+    this.sleeve.position.set(pose.sx, pose.sy, 0)
+    this.sleeve.scale.setScalar(Math.max(pose.show, 0.001))
+    this.sleeve.visible = pose.show > 0.01
   }
 
   private write() {
@@ -336,20 +382,20 @@ export class Card {
     const pad = w * 0.067
     const gap = w * 0.53
     const room = w * 0.53 - pad - h * 0.02
-    const { side, top } = marks(w, h)
-    const bottom = top + side
     ctx.textBaseline = 'alphabetic'
 
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#fff'
-    ctx.font = `700 ${h * 0.028}px ${face.stack}`
-    ctx.fillText('WRAPPED', w / 2, h * 0.062)
+    const shade = ctx.createLinearGradient(0, h * 0.22, 0, h * 0.62)
+    shade.addColorStop(0, 'rgba(8, 8, 10, 0)')
+    shade.addColorStop(0.55, 'rgba(8, 8, 10, 0.7)')
+    shade.addColorStop(1, 'rgba(8, 8, 10, 0.96)')
+    ctx.fillStyle = shade
+    ctx.fillRect(0, h * 0.22, w, h * 0.78)
 
     const title = (text: string, x: number, y: number) => {
       ctx.textAlign = 'left'
-      ctx.font = `400 ${h * 0.0105}px ${MONO}`
+      ctx.font = `400 ${h * 0.0135}px ${MONO}`
       ctx.fillStyle = white(0.55)
-      spread(ctx, text, x, y, h * 0.0022)
+      spread(ctx, text, x, y, h * 0.0026)
       ctx.textAlign = 'left'
     }
 
@@ -357,23 +403,23 @@ export class Card {
       title(name, x, y0)
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
-        const y = y0 + h * 0.033 + index * h * 0.028
-        ctx.font = `700 ${h * 0.0165}px ${face.stack}`
+        const y = y0 + h * 0.036 + index * h * 0.029
+        ctx.font = `700 ${h * 0.0175}px ${face.stack}`
         ctx.fillStyle = white(0.45)
         ctx.textAlign = 'left'
         ctx.fillText(String(index + 1), x, y)
         ctx.fillStyle = white(0.94)
-        ctx.fillText(clip(ctx, item.toUpperCase(), room - h * 0.022), x + h * 0.024, y)
+        ctx.fillText(clip(ctx, item.toUpperCase(), room - h * 0.026), x + h * 0.026, y)
       })
     }
 
     const rows1 = rows(total.artists)
     const rows2 = rows(total.songs)
-    list(rows1, pad, bottom + h * 0.075, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS')
-    list(rows2, gap, bottom + h * 0.075, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS')
+    list(rows1, pad, h * 0.545, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS')
+    list(rows2, gap, h * 0.545, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS')
 
-    const stat = h * 0.045
-    title('MINUTES LISTENED', pad, h * 0.738)
+    const stat = h * 0.048
+    title('MINUTES LISTENED', pad, h * 0.742)
     let size = stat
     const minutes = total.minutes > 0 ? digits(total.minutes) : '—'
     ctx.font = `700 ${size}px ${face.stack}`
@@ -383,9 +429,9 @@ export class Card {
     }
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
-    ctx.fillText(minutes, pad, h * 0.792)
+    ctx.fillText(minutes, pad, h * 0.798)
 
-    title('TOP GENRE', gap, h * 0.738)
+    title('TOP GENRE', gap, h * 0.742)
     let scale = stat
     const genre = total.genre ? total.genre.toUpperCase() : '—'
     ctx.font = `700 ${scale}px ${face.stack}`
@@ -394,16 +440,16 @@ export class Card {
       ctx.font = `700 ${scale}px ${face.stack}`
     }
     ctx.fillStyle = '#fff'
-    ctx.fillText(clip(ctx, genre, room), gap, h * 0.792)
+    ctx.fillText(clip(ctx, genre, room), gap, h * 0.798)
 
     let at = pad
     for (const item of total.services) {
-      mark(ctx, item.icon, at, h * 0.934, h * 0.023, white(0.7))
-      at += h * 0.035
+      mark(ctx, item.icon, at, h * 0.932, h * 0.026, white(0.7))
+      at += h * 0.039
     }
 
     ctx.textAlign = 'right'
-    ctx.font = `700 ${h * 0.019}px 'Clash Display', sans-serif`
+    ctx.font = `700 ${h * 0.026}px 'Clash Display', sans-serif`
     ctx.fillStyle = '#fff'
     ctx.fillText('VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955)
 
@@ -425,12 +471,40 @@ export class Card {
     }
   }
 
+  private down = (event: PointerEvent) => {
+    if (this.busy) return
+    this.drag = { x: event.clientX, y: event.clientY }
+    this.canvas.setPointerCapture(event.pointerId)
+  }
+
+  private move = (event: PointerEvent) => {
+    if (!this.drag || this.busy) return
+    this.goal.yaw = clamp(this.goal.yaw + (event.clientX - this.drag.x) * 0.006, -1.4, 1.4)
+    this.goal.pitch = clamp(this.goal.pitch + (event.clientY - this.drag.y) * 0.006, -1.5, 1.2)
+    this.drag = { x: event.clientX, y: event.clientY }
+  }
+
+  private up = () => { this.drag = null }
+
+  private reset = () => {
+    if (!this.busy) this.goal = target(this.base)
+  }
+
+  private wheel = (event: WheelEvent) => {
+    event.preventDefault()
+    if (this.busy) return
+    this.goal.zoom = clamp(this.goal.zoom * Math.exp(-event.deltaY * 0.0012), 0.6, 3.5)
+  }
+
   private tick = () => {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     this.time = Math.min(this.time + dt, this.cap)
     if (this.spun) this.turn += dt
+    const ease = 1 - Math.exp(-dt * 6)
+    for (const key of KEYS) this.now[key] += (this.goal[key] - this.now[key]) * ease
     this.disc.rotation.z = -this.turn * (Math.PI / 2)
     this.field.uniforms.u_time.value = (this.time * Math.PI * 2) / PERIOD
+    this.apply()
     this.draw()
   }
 }

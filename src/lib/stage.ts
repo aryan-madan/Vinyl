@@ -13,11 +13,11 @@ const spots = [
   { max: Infinity, song: 0.82, artist: 0.855, solo: 0.837 },
 ]
 
-type Pose = { yaw: number; pitch: number; roll: number; zoom: number; ox: number; oy: number; dx: number; dy: number; sx: number; sy: number; show: number; wide: number; high: number }
+export type Pose = { yaw: number; pitch: number; roll: number; zoom: number; ox: number; oy: number; dx: number; dy: number; sx: number; sy: number; show: number; wide: number; high: number }
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
-function target(view: View): Pose {
+export function target(view: View): Pose {
   return { yaw: view.yaw, pitch: view.pitch, roll: view.roll, zoom: view.zoom, ox: view.ox, oy: view.oy, ...layouts[view.layout] }
 }
 

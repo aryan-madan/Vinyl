@@ -20,6 +20,7 @@ export function Wrapped() {
   const [frame, setframe] = useState(0)
   const [spin, setspin] = useState(true)
   const [type, settype] = useState('system')
+  const [view, setview] = useState('showcase')
   const [loop, setloop] = useState(1)
   const [busy, setbusy] = useState('')
   const [progress, setprogress] = useState(0)
@@ -100,9 +101,9 @@ export function Wrapped() {
   return (
     <main className="page">
       <Head word={word} setword={setword} find={find} expanded={expanded} hits={hits} finding={busy === 'search'} status={status} pick={pick} />
-      <WrapSide parts={parts} active={active} setactive={setactive} edit={edit} add={add} drop={drop} tune={tune} spin={spin} setspin={setspin} type={type} settype={settype} frame={frame} setframe={setframe} loop={loop} setloop={setloop} busy={busy} progress={progress} note={note} run={run} />
+      <WrapSide parts={parts} active={active} setactive={setactive} edit={edit} add={add} drop={drop} tune={tune} spin={spin} setspin={setspin} type={type} settype={settype} view={view} setview={setview} frame={frame} setframe={setframe} loop={loop} setloop={setloop} busy={busy} progress={progress} note={note} run={run} />
       <section className="space" aria-label="Wrapped card preview">
-        <Wrap key={size.key} stage={card} tune={tune} total={total} type={type} frame={size} spin={spin} />
+        <Wrap key={size.key} stage={card} tune={tune} total={total} type={type} view={view} frame={size} spin={spin} />
       </section>
       <audio ref={audio} {...events} />
       <Foot tune={tune} playing={playing} time={time} duration={duration} toggle={toggle} reset={reset} />
