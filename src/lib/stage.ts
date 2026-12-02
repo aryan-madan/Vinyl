@@ -3,6 +3,7 @@ import { Disc } from './record'
 import { Sleeve } from './sleeve'
 import { image, plain, plate, soft, wash } from './palette'
 import { layouts, views } from './views'
+import { faces, pick } from './faces'
 import type { View } from './views'
 
 const SPEED = Math.PI / 2
@@ -22,7 +23,7 @@ function target(view: View): Pose {
 
 const KEYS = Object.keys(target(views[0])) as (keyof Pose)[]
 
-function studio() {
+export function studio() {
   const room = new Scene()
   room.background = new Color(0x08080a)
   const panel = (w: number, h: number, x: number, y: number, z: number, power: number) => {
@@ -56,6 +57,7 @@ export class Stage {
   private artist = ''
   private songon = true
   private artiston = true
+  private face = faces[0]
   private disc = new Disc()
   private sleeve = new Sleeve()
   private clock = new Clock()
@@ -158,6 +160,16 @@ export class Stage {
     this.resize()
     this.write()
     this.draw()
+  }
+
+  typeface(key: string) {
+    this.face = pick(key)
+    this.write()
+    if (this.face.key !== 'system') document.fonts.load(`500 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
+  }
+
+  span(loops: number) {
+    return Math.PI * 2 * loops
   }
 
   caption(song: string, artist: string, songon: boolean, artiston: boolean) {
@@ -290,25 +302,27 @@ export class Stage {
     ctx.shadowBlur = 12
     ctx.textAlign = 'center'
     const max = width * 0.82
+    const face = this.face
+    const stack = face.stack
     const fit = (text: string, weight: number, start: number) => {
       let size = start
-      ctx.font = `${weight} ${size}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.font = `${weight} ${size}px ${stack}`
       while (size > 24 && ctx.measureText(text).width > max) {
         size -= 2
-        ctx.font = `${weight} ${size}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+        ctx.font = `${weight} ${size}px ${stack}`
       }
       return size
     }
     if (rows.length === 2) {
-      ctx.font = `600 ${fit(this.song, 600, height * 0.04)}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.font = `${face.song} ${fit(this.song, face.song, height * 0.04)}px ${stack}`
       ctx.fillText(this.song, width / 2, height * spot.song)
-      ctx.font = `400 ${fit(this.artist, 400, height * 0.022)}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.font = `${face.artist} ${fit(this.artist, face.artist, height * 0.022)}px ${stack}`
       ctx.fillText(this.artist, width / 2, height * spot.artist)
     } else if (rows.length && this.songon && this.song) {
-      ctx.font = `600 ${fit(this.song, 600, height * 0.04)}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.font = `${face.song} ${fit(this.song, face.song, height * 0.04)}px ${stack}`
       ctx.fillText(this.song, width / 2, height * spot.solo)
     } else if (rows.length) {
-      ctx.font = `400 ${fit(this.artist, 400, height * 0.022)}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+      ctx.font = `${face.artist} ${fit(this.artist, face.artist, height * 0.022)}px ${stack}`
       ctx.fillText(this.artist, width / 2, height * spot.solo)
     }
     ctx.shadowBlur = 0
@@ -317,7 +331,7 @@ export class Stage {
     ctx.fillStyle = 'rgba(255,255,255,0.8)'
     ctx.fillText('VINYL', width / 2, height * 0.12)
     ctx.textAlign = 'center'
-    ctx.font = `400 ${height * 0.018}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`
+    ctx.font = `400 ${height * 0.018}px ${face.stack}`
     ctx.fillStyle = 'rgba(255,255,255,0.58)'
     ctx.fillText('vinyl.aryan.am', width / 2, height * 0.94)
     this.labelmap.needsUpdate = true

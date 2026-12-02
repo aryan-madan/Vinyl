@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Tune } from '../lib/data'
 import { backs, ratios, views } from '../lib/views'
+import { faces } from '../lib/faces'
 
 type Props = {
   tune: Tune | null
@@ -12,6 +13,8 @@ type Props = {
   setback: (back: number) => void
   finish: string
   setfinish: (finish: string) => void
+  type: string
+  settype: (type: string) => void
   frame: number
   setframe: (frame: number) => void
   spin: boolean
@@ -43,7 +46,7 @@ const mobileTabs = [
   { key: 'export', label: 'EXPORT' },
 ]
 
-export function Side({ tune, busy, note, view, setview, back, setback, finish, setfinish, frame, setframe, spin, setspin, songon, setsongon, artiston, setartiston, loop, setloop, progress, run }: Props) {
+export function Side({ tune, busy, note, view, setview, back, setback, finish, setfinish, type, settype, frame, setframe, spin, setspin, songon, setsongon, artiston, setartiston, loop, setloop, progress, run }: Props) {
   const [mobileTab, setmobileTab] = useState('layout')
   const tabs = useRef<HTMLElement>(null)
 
@@ -86,6 +89,8 @@ export function Side({ tune, busy, note, view, setview, back, setback, finish, s
         <h2>TEXT</h2>
         <button className={`listrow ${songon ? 'active' : ''}`} onClick={() => setsongon(!songon)}><span>SONG NAME</span><span className="rowvalue">{songon ? 'ON' : 'OFF'}</span></button>
         <button className={`listrow ${artiston ? 'active' : ''}`} onClick={() => setartiston(!artiston)}><span>ARTIST</span><span className="rowvalue">{artiston ? 'ON' : 'OFF'}</span></button>
+        <p className="sidelabel">TYPEFACE</p>
+        {faces.map((item) => <button className={`listrow ${type === item.key ? 'active' : ''}`} key={item.key} onClick={() => settype(item.key)}><span>{item.name}</span></button>)}
       </section>
       <section className={`group mobile-panel ${mobileTab === 'loop' ? 'mobile-active' : ''}`} data-panel="loop" id="mobile-panel-loop" role="tabpanel" aria-labelledby="mobile-tab-loop">
         <h2>VIDEO LOOP</h2>
