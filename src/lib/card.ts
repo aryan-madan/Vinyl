@@ -1,12 +1,14 @@
-import { CanvasTexture, CircleGeometry, Clock, Color, DataTexture, Mesh, MeshBasicMaterial, NearestFilter, OrthographicCamera, PlaneGeometry, RGBAFormat, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer } from 'three'
+import { CanvasTexture, Clock, Color, DataTexture, DirectionalLight, Mesh, MeshBasicMaterial, NearestFilter, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RGBAFormat, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer } from 'three'
+import { Disc } from './record'
+import { studio } from './stage'
+import { image } from './palette'
 import { digits } from './stats'
 import type { Total } from './stats'
+import { pick } from './faces'
+import type { Face } from './faces'
 
-const PERIOD = 4
-const YEAR = new Date().getFullYear()
+const PERIOD = 12
 const MONO = "'Azeret Mono', monospace"
-const DISPLAY = "'Clash Display', sans-serif"
-const GAPS = [0.5, 0.61, 0.7, 0.79, 0.88]
 
 const VERT = `
 varying vec2 v_uv;
@@ -26,17 +28,17 @@ uniform float u_time;
 varying vec2 v_uv;
 
 float field(vec2 p, float t) {
-  float v = sin(p.x * 2.4 + t) * 0.28;
-  v += sin(p.y * 2.1 - t) * 0.26;
-  v += sin((p.x * 1.1 + p.y * 1.9) - t * 2.0) * 0.2;
-  v += sin(length(p * 1.7) - t * 3.0) * 0.18;
-  return clamp(v + 0.54, 0.0, 1.0);
+  float v = sin(p.x * 1.6 + t) * 0.26;
+  v += sin(p.y * 1.3 - t) * 0.24;
+  v += sin((p.x * 0.8 + p.y * 1.2) - t * 2.0) * 0.18;
+  v += sin(length(p * 1.1) - t * 3.0) * 0.16;
+  return clamp(v + 0.5, 0.0, 1.0);
 }
 
 void main() {
   float asp = u_size.x / u_size.y;
   vec2 p = vec2((v_uv.x - 0.5) * asp, v_uv.y - 0.5);
-  vec2 grid = u_size / max(4.0, u_size.y / 220.0) + vec2(sin(u_time) * 1.6, cos(u_time) * 1.6);
+  vec2 grid = u_size / max(4.0, u_size.y / 200.0) + vec2(sin(u_time) * 1.2, cos(u_time) * 1.2);
   vec2 cell = v_uv * grid;
   vec2 id = floor(cell);
   vec2 spot = (id + 0.5) / grid;
@@ -44,15 +46,15 @@ void main() {
   float v = field(q, u_time);
   float b = texture2D(u_bayer, (mod(id, 4.0) + 0.5) / 4.0).r;
   vec2 gap = fract(cell) - 0.5;
-  float dot = step(max(abs(gap.x), abs(gap.y)), 0.16 + 0.3 * v);
+  float dot = step(max(abs(gap.x), abs(gap.y)), 0.16 + 0.28 * v);
   float lit = step(b, v) * dot;
-  float amp = 0.22 + 0.78 * smoothstep(0.08, 0.72, v);
+  float amp = 0.15 + 0.5 * smoothstep(0.1, 0.75, v);
   float halo = smoothstep(u_disc.z, u_disc.z * 0.15, length(q - u_disc.xy));
   float vig = smoothstep(1.05, 0.12, length(p * vec2(0.82, 0.72)));
-  vec3 base = vec3(0.032, 0.032, 0.038);
-  vec3 col = mix(base, u_tint, lit * amp * (0.35 + 0.65 * vig));
-  col += u_tint * halo * 0.06;
-  col *= mix(0.4, 1.0, vig);
+  vec3 base = vec3(0.028, 0.028, 0.034);
+  vec3 col = mix(base, u_tint, lit * amp * (0.3 + 0.55 * vig));
+  col += u_tint * halo * 0.035;
+  col *= mix(0.45, 1.0, vig);
   gl_FragColor = vec4(col, 1.0);
 }
 `
@@ -76,20 +78,16 @@ function bayer() {
   return tex
 }
 
-export function marks(w: number, h: number) {
-  const pad = w * 0.075
-  const radius = Math.min(w * 0.33, h * 0.175)
-  return { pad, radius, mid: h * 0.355, label: radius * 0.34 }
+function tier(color: number, level: number) {
+  const r = (color >> 16) & 255
+  const g = (color >> 8) & 255
+  const b = color & 255
+  const top = Math.max(r, g, b, 1)
+  return new Color().setRGB((r * level) / top, (g * level) / top, (b * level) / top)
 }
 
-function width(ctx: CanvasRenderingContext2D, text: string, gap: number) {
-  let total = 0
-  for (const char of text) total += ctx.measureText(char).width + gap
-  return Math.max(0, total - gap)
-}
-
-function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number, align = 'left') {
-  let at = align === 'right' ? x - width(ctx, text, gap) : x
+function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number) {
+  let at = x
   for (const char of text) {
     ctx.fillText(char, at, y)
     at += ctx.measureText(char).width + gap
@@ -113,31 +111,13 @@ function mark(ctx: CanvasRenderingContext2D, path: string, x: number, y: number,
 }
 
 function rows(list: string[]) {
-  return list.length > 3 ? [...list.slice(0, 2), `+${list.length - 2} MORE`] : list
+  return list.length > 5 ? [...list.slice(0, 4), `+${list.length - 4} MORE`] : list
 }
 
-function tier(color: number, level: number) {
-  const r = (color >> 16) & 255
-  const g = (color >> 8) & 255
-  const b = color & 255
-  const top = Math.max(r, g, b, 1)
-  return new Color().setRGB((r * level) / top, (g * level) / top, (b * level) / top)
-}
-
-function css(color: number) {
-  const r = (color >> 16) & 255
-  const g = (color >> 8) & 255
-  const b = color & 255
-  const top = Math.max(r, g, b, 1)
-  const k = 235 / top
-  return `${Math.round(r * k)}, ${Math.round(g * k)}, ${Math.round(b * k)}`
-}
-
-function paper(w: number, h: number) {
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  return canvas
+function marks(w: number, h: number) {
+  const side = Math.min(w * 0.78, h * 0.38)
+  const top = h * 0.09
+  return { side, top, mid: top + side / 2, radius: side * 0.46 }
 }
 
 function resize(canvas: HTMLCanvasElement, map: CanvasTexture, w: number, h: number) {
@@ -153,19 +133,14 @@ export class Card {
   cap = Infinity
   private renderer: WebGLRenderer
   private scene = new Scene()
-  private camera = new OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 20)
+  private camera = new PerspectiveCamera(30, 1, 0.1, 60)
   private field: ShaderMaterial
-  private disc: HTMLCanvasElement
-  private discmap: CanvasTexture
-  private discmesh: Mesh
-  private print: HTMLCanvasElement
-  private printmap: CanvasTexture
-  private labelmesh: Mesh
-  private type: HTMLCanvasElement
-  private typemap: CanvasTexture
-  private typemesh: Mesh
-  private art: HTMLImageElement | null = null
+  private disc = new Disc()
+  private text: Mesh
+  private paper: HTMLCanvasElement
+  private papermap: CanvasTexture
   private hue = 0x5c5f70
+  private face: Face = pick('system')
   private total: Total = { minutes: 0, genre: '', songs: [], artists: [], services: [] }
   private labelsize = 1600
   private aspect = 9 / 16
@@ -176,19 +151,38 @@ export class Card {
   private busy = false
   private watcher: ResizeObserver
   private holder: HTMLElement
+  private art: ReturnType<typeof image> | null = null
 
   constructor(holder: HTMLElement) {
     this.holder = holder
     this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    this.renderer.toneMapping = NeutralToneMapping
     this.renderer.setClearColor(0x08080a, 1)
     this.canvas = this.renderer.domElement
     holder.appendChild(this.canvas)
 
+    const env = studio()
+    const pmrem = new PMREMGenerator(this.renderer)
+    this.scene.environment = pmrem.fromScene(env, 0.03).texture
+    pmrem.dispose()
+    env.traverse((item) => {
+      if (!(item instanceof Mesh)) return
+      item.geometry.dispose()
+      const mats = Array.isArray(item.material) ? item.material : [item.material]
+      mats.forEach((mat) => mat.dispose())
+    })
+    this.scene.environmentIntensity = 1.1
+
+    const key = new DirectionalLight(0xffffff, 0.9)
+    key.position.set(-2, 3, 5)
+    const fill = new DirectionalLight(0xbfd4ff, 0.25)
+    fill.position.set(3, -1, 3)
+
     this.field = new ShaderMaterial({
       uniforms: {
         u_bayer: { value: bayer() },
-        u_tint: { value: new Color() },
-        u_disc: { value: new Vector3(0, 0.145, 0.175) },
+        u_tint: { value: tier(this.hue, 0.42) },
+        u_disc: { value: new Vector3(0, 0, 0.175) },
         u_size: { value: new Vector2(1080, 1920) },
         u_time: { value: 0 },
       },
@@ -201,51 +195,50 @@ export class Card {
     sky.frustumCulled = false
     sky.renderOrder = 0
 
-    this.disc = paper(900, 1600)
-    this.discmap = new CanvasTexture(this.disc)
-    this.discmap.colorSpace = SRGBColorSpace
-    this.discmesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: this.discmap, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
-    this.discmesh.renderOrder = 1
+    this.paper = document.createElement('canvas')
+    this.paper.width = 900
+    this.paper.height = 1600
+    this.papermap = new CanvasTexture(this.paper)
+    this.papermap.colorSpace = SRGBColorSpace
+    this.text = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: this.papermap, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
+    this.text.renderOrder = 3
 
-    this.print = paper(512, 512)
-    this.printmap = new CanvasTexture(this.print)
-    this.printmap.colorSpace = SRGBColorSpace
-    this.labelmesh = new Mesh(new CircleGeometry(1, 128), new MeshBasicMaterial({ map: this.printmap, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
-    this.labelmesh.renderOrder = 2
-
-    this.type = paper(900, 1600)
-    this.typemap = new CanvasTexture(this.type)
-    this.typemap.colorSpace = SRGBColorSpace
-    this.typemesh = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: this.typemap, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
-    this.typemesh.renderOrder = 3
-
-    this.camera.position.z = 5
-    this.scene.add(sky, this.discmesh, this.labelmesh, this.typemesh)
+    this.disc.rotation.set(0.13, -0.24, 0)
+    this.disc.renderOrder = 1
+    this.camera.position.z = 10
+    this.camera.add(this.text)
+    this.scene.add(sky, this.disc, this.camera, key, fill)
 
     this.watcher = new ResizeObserver(this.resize)
     this.watcher.observe(holder)
     this.resize()
     this.shape()
-    this.field.uniforms.u_tint.value.copy(tier(this.hue, 0.7))
-    this.record()
     this.write()
-    Promise.all([document.fonts.load(`700 64px ${DISPLAY}`), document.fonts.load(`400 64px ${MONO}`)])
+    Promise.all([document.fonts.load(`500 64px 'Strichpunkt Sans'`), document.fonts.load(`400 64px ${MONO}`)])
       .then(() => this.write())
       .catch(() => {})
     this.renderer.setAnimationLoop(this.tick)
   }
 
   paint(img: HTMLImageElement, color: number) {
-    this.art = img
     this.hue = color
-    this.field.uniforms.u_tint.value.copy(tier(color, 0.7))
-    this.label()
-    this.record()
+    const art = image(img)
+    this.disc.paint(art, color)
+    this.disc.finish('color')
+    this.art?.dispose()
+    this.art = art
+    this.field.uniforms.u_tint.value.copy(tier(color, 0.42))
   }
 
   stats(total: Total) {
     this.total = total
     this.write()
+  }
+
+  typeface(key: string) {
+    this.face = pick(key)
+    this.write()
+    document.fonts.load(`500 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
   }
 
   play(on: boolean) {
@@ -255,8 +248,6 @@ export class Card {
   frame(width: number, height: number) {
     this.aspect = width / height
     this.shape()
-    this.label()
-    this.record()
     this.write()
   }
 
@@ -267,8 +258,6 @@ export class Card {
     this.aspect = width / height
     this.shape()
     this.labelsize = Math.min(height, 2160)
-    this.label()
-    this.record()
     this.write()
   }
 
@@ -277,8 +266,6 @@ export class Card {
     this.cap = Infinity
     this.labelsize = 1600
     this.resize()
-    this.label()
-    this.record()
     this.write()
   }
 
@@ -289,7 +276,7 @@ export class Card {
   }
 
   span(loops: number) {
-    return loops * PERIOD
+    return loops * 4
   }
 
   turned() {
@@ -310,215 +297,117 @@ export class Card {
       const mats = Array.isArray(item.material) ? item.material : [item.material]
       mats.forEach((mat) => mat.dispose())
     })
-    this.discmap.dispose()
-    this.printmap.dispose()
-    this.typemap.dispose()
+    this.papermap.dispose()
+    this.art?.dispose()
     this.field.dispose()
+    this.disc.dispose()
+    this.scene.environment?.dispose()
     this.canvas.remove()
   }
 
   private shape() {
     const a = this.aspect
-    this.camera.left = -a / 2
-    this.camera.right = a / 2
-    this.camera.top = 0.5
-    this.camera.bottom = -0.5
+    const tan = Math.tan((this.camera.fov * Math.PI) / 360)
+    const { mid, radius } = marks(a, 1)
+    const high = 1 / radius
+    this.camera.aspect = a
+    this.camera.position.z = high / (2 * tan)
     this.camera.updateProjectionMatrix()
-    this.discmesh.scale.set(a, 1, 1)
-    this.typemesh.scale.set(a, 1, 1)
-    const { mid, radius, label } = marks(a, 1)
-    this.labelmesh.position.set(0, 0.5 - mid, 0)
-    this.labelmesh.scale.setScalar(label)
-    const disc = this.field.uniforms.u_disc.value as Vector3
-    disc.set(0, 0.5 - mid, radius)
+    this.disc.position.set(0, (0.5 - mid) * high, 0)
+    const view = 2 * tan
+    this.text.position.set(0, 0, -1)
+    this.text.scale.set(view * a, view, 1)
     const size = this.field.uniforms.u_size.value as Vector2
     size.set(this.canvas.width || 1080, this.canvas.height || 1920)
-  }
-
-  private label() {
-    const side = Math.min(this.labelsize, 720)
-    resize(this.print, this.printmap, side, side)
-    const ctx = this.print.getContext('2d')
-    if (!ctx) return
-    ctx.clearRect(0, 0, side, side)
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(side / 2, side / 2, side / 2, 0, Math.PI * 2)
-    ctx.clip()
-    if (this.art) {
-      const img = this.art
-      const scale = Math.max(side / img.naturalWidth, side / img.naturalHeight)
-      const w = img.naturalWidth * scale
-      const h = img.naturalHeight * scale
-      ctx.drawImage(img, (side - w) / 2, (side - h) / 2, w, h)
-    } else {
-      ctx.fillStyle = '#1a1a1d'
-      ctx.fillRect(0, 0, side, side)
-    }
-    const shade = ctx.createRadialGradient(side / 2, side / 2, side * 0.34, side / 2, side / 2, side * 0.5)
-    shade.addColorStop(0, 'rgba(0,0,0,0)')
-    shade.addColorStop(1, 'rgba(0,0,0,0.38)')
-    ctx.fillStyle = shade
-    ctx.fillRect(0, 0, side, side)
-    ctx.restore()
-    ctx.fillStyle = '#070708'
-    ctx.beginPath()
-    ctx.arc(side / 2, side / 2, side * 0.018, 0, Math.PI * 2)
-    ctx.fill()
-    this.printmap.needsUpdate = true
-  }
-
-  private record() {
-    const h = this.labelsize
-    const w = Math.max(512, Math.round(h * this.aspect))
-    resize(this.disc, this.discmap, w, h)
-    const ctx = this.disc.getContext('2d')
-    if (!ctx) return
-    ctx.clearRect(0, 0, w, h)
-    const { mid, radius, label } = marks(w, h)
-    const cx = w / 2
-    const cy = mid
-    const rgb = css(this.hue)
-
-    const body = ctx.createRadialGradient(cx - radius * 0.35, cy - radius * 0.4, radius * 0.1, cx, cy, radius)
-    body.addColorStop(0, '#34343c')
-    body.addColorStop(0.55, '#1e1e24')
-    body.addColorStop(1, '#121216')
-    ctx.fillStyle = body
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-    ctx.clip()
-    const sheen = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius)
-    sheen.addColorStop(0, `rgba(${rgb}, 0.22)`)
-    sheen.addColorStop(0.45, `rgba(${rgb}, 0.05)`)
-    sheen.addColorStop(1, `rgba(${rgb}, 0.1)`)
-    ctx.fillStyle = sheen
-    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2)
-
-    const from = radius * 0.36
-    const step = Math.max(1, radius * 0.0042)
-    let ring = 0
-    for (let r = from; r < radius * 0.985; r += step) {
-      ring += 1
-      const alpha = 0.05 + ((ring * 37) % 11) * 0.009
-      ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`
-      ctx.lineWidth = Math.max(0.6, radius * 0.0016)
-      ctx.beginPath()
-      ctx.arc(cx, cy, r, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    for (const gap of GAPS) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.07)'
-      ctx.lineWidth = Math.max(1, radius * 0.004)
-      ctx.beginPath()
-      ctx.arc(cx, cy, radius * gap, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    ctx.restore()
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)'
-    ctx.lineWidth = Math.max(1.5, radius * 0.004)
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius - ctx.lineWidth / 2, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.fillStyle = '#0a0a0c'
-    ctx.beginPath()
-    ctx.arc(cx, cy, label, 0, Math.PI * 2)
-    ctx.fill()
-    this.discmap.needsUpdate = true
+    const disc = this.field.uniforms.u_disc.value as Vector3
+    disc.set(0, 0.5 - mid, radius)
   }
 
   private write() {
     const h = this.labelsize
     const w = Math.max(512, Math.round(h * this.aspect))
-    resize(this.type, this.typemap, w, h)
-    const ctx = this.type.getContext('2d')
+    resize(this.paper, this.papermap, w, h)
+    const ctx = this.paper.getContext('2d')
     if (!ctx) return
     ctx.clearRect(0, 0, w, h)
-    const { pad } = marks(w, h)
     const total = this.total
+    const face = this.face
     const white = (alpha: number) => `rgba(255,255,255,${alpha})`
-    const room = w - pad * 2
-    ctx.textAlign = 'left'
+    const pad = w * 0.067
+    const gap = w * 0.53
+    const room = w * 0.53 - pad - h * 0.02
+    const { side, top } = marks(w, h)
+    const bottom = top + side
     ctx.textBaseline = 'alphabetic'
 
+    ctx.textAlign = 'center'
     ctx.fillStyle = '#fff'
-    ctx.font = `700 ${h * 0.031}px ${DISPLAY}`
-    ctx.fillText('WRAPPED', pad, h * 0.084)
+    ctx.font = `700 ${h * 0.028}px ${face.stack}`
+    ctx.fillText('WRAPPED', w / 2, h * 0.062)
 
-    const names = total.services.map((item) => item.name.toUpperCase()).join(' + ')
-    ctx.fillStyle = white(0.5)
-    ctx.font = `400 ${h * 0.0105}px ${MONO}`
-    ctx.fillText(names ? `${YEAR} · ${names}` : `${YEAR} · NO SERVICES YET`, pad, h * 0.106)
-
-    const size = h * 0.026
-    let at = w - pad
-    for (let i = total.services.length - 1; i >= 0; i -= 1) {
-      at -= size
-      mark(ctx, total.services[i].icon, at, h * 0.0705 - size / 2, size, white(0.62))
-      at -= size * 0.55
+    const title = (text: string, x: number, y: number) => {
+      ctx.textAlign = 'left'
+      ctx.font = `400 ${h * 0.0105}px ${MONO}`
+      ctx.fillStyle = white(0.55)
+      spread(ctx, text, x, y, h * 0.0022)
+      ctx.textAlign = 'left'
     }
 
-    ctx.fillStyle = white(0.5)
-    ctx.font = `400 ${h * 0.0095}px ${MONO}`
-    spread(ctx, 'MINUTES LISTENED', pad, h * 0.612, h * 0.0022)
+    const list = (items: string[], x: number, y0: number, name: string) => {
+      title(name, x, y0)
+      const band = items.length ? items : ['—']
+      band.forEach((item, index) => {
+        const y = y0 + h * 0.033 + index * h * 0.028
+        ctx.font = `700 ${h * 0.0165}px ${face.stack}`
+        ctx.fillStyle = white(0.45)
+        ctx.textAlign = 'left'
+        ctx.fillText(String(index + 1), x, y)
+        ctx.fillStyle = white(0.94)
+        ctx.fillText(clip(ctx, item.toUpperCase(), room - h * 0.022), x + h * 0.024, y)
+      })
+    }
 
-    const value = total.minutes > 0 ? digits(total.minutes) : '—'
-    let scale = h * 0.062
-    ctx.font = `700 ${scale}px ${MONO}`
-    while (scale > h * 0.024 && ctx.measureText(value).width > room) {
+    const rows1 = rows(total.artists)
+    const rows2 = rows(total.songs)
+    list(rows1, pad, bottom + h * 0.075, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS')
+    list(rows2, gap, bottom + h * 0.075, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS')
+
+    const stat = h * 0.045
+    title('MINUTES LISTENED', pad, h * 0.738)
+    let size = stat
+    const minutes = total.minutes > 0 ? digits(total.minutes) : '—'
+    ctx.font = `700 ${size}px ${face.stack}`
+    while (size > h * 0.022 && ctx.measureText(minutes).width > room) {
+      size -= h * 0.002
+      ctx.font = `700 ${size}px ${face.stack}`
+    }
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#fff'
+    ctx.fillText(minutes, pad, h * 0.792)
+
+    title('TOP GENRE', gap, h * 0.738)
+    let scale = stat
+    const genre = total.genre ? total.genre.toUpperCase() : '—'
+    ctx.font = `700 ${scale}px ${face.stack}`
+    while (scale > h * 0.022 && ctx.measureText(genre).width > room) {
       scale -= h * 0.002
-      ctx.font = `700 ${scale}px ${MONO}`
+      ctx.font = `700 ${scale}px ${face.stack}`
     }
     ctx.fillStyle = '#fff'
-    ctx.fillText(value, pad, h * 0.688)
+    ctx.fillText(clip(ctx, genre, room), gap, h * 0.792)
 
-    ctx.fillStyle = white(0.16)
-    ctx.fillRect(pad, h * 0.706, room, Math.max(1, h * 0.0008))
+    let at = pad
+    for (const item of total.services) {
+      mark(ctx, item.icon, at, h * 0.934, h * 0.023, white(0.7))
+      at += h * 0.035
+    }
 
-    ctx.fillStyle = white(0.5)
-    ctx.font = `400 ${h * 0.0095}px ${MONO}`
-    spread(ctx, 'TOP GENRE', pad, h * 0.742, h * 0.0022)
+    ctx.textAlign = 'right'
+    ctx.font = `700 ${h * 0.019}px 'Clash Display', sans-serif`
     ctx.fillStyle = '#fff'
-    ctx.font = `400 ${h * 0.02}px ${MONO}`
-    ctx.fillText(total.genre ? clip(ctx, total.genre.toUpperCase(), room) : '—', pad, h * 0.784)
+    ctx.fillText('VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955)
 
-    const songs = rows(total.songs)
-    const artists = rows(total.artists)
-    ctx.fillStyle = white(0.5)
-    ctx.font = `400 ${h * 0.0095}px ${MONO}`
-    spread(ctx, songs.length === 1 ? 'TOP SONG' : 'TOP SONGS', pad, h * 0.838, h * 0.0022)
-    spread(ctx, artists.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS', w - pad, h * 0.838, h * 0.0022, 'right')
-
-    ctx.font = `400 ${h * 0.0145}px ${MONO}`
-    ctx.fillStyle = white(0.9)
-    const half = room / 2 - h * 0.02
-    songs.forEach((item, index) => ctx.fillText(clip(ctx, item.toUpperCase(), half), pad, h * (0.876 + index * 0.028)))
-    artists.forEach((item, index) => {
-      const text = clip(ctx, item.toUpperCase(), half)
-      ctx.fillText(text, w - pad - ctx.measureText(text).width, h * (0.876 + index * 0.028))
-    })
-    if (!songs.length) ctx.fillText('—', pad, h * 0.876)
-    if (!artists.length) ctx.fillText('—', w - pad - ctx.measureText('—').width, h * 0.876)
-
-    ctx.fillStyle = white(0.16)
-    ctx.fillRect(pad, h * 0.948, room, Math.max(1, h * 0.0008))
-
-    ctx.fillStyle = '#fff'
-    ctx.font = `700 ${h * 0.022}px ${DISPLAY}`
-    ctx.fillText('VINYL', pad, h * 0.978)
-    ctx.fillStyle = white(0.6)
-    ctx.font = `400 ${h * 0.0105}px ${MONO}`
-    const url = 'VINYL.ARYAN.AM/WRAPPED'
-    ctx.fillText(url, w - pad - ctx.measureText(url).width, h * 0.976)
-
-    this.typemap.needsUpdate = true
+    this.papermap.needsUpdate = true
   }
 
   private resize = () => {
@@ -532,8 +421,6 @@ export class Card {
     this.shape()
     if (this.labelsize !== 1600) {
       this.labelsize = 1600
-      this.label()
-      this.record()
       this.write()
     }
   }
@@ -542,7 +429,7 @@ export class Card {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     this.time = Math.min(this.time + dt, this.cap)
     if (this.spun) this.turn += dt
-    this.labelmesh.rotation.z = -this.turn * Math.PI * 0.5
+    this.disc.rotation.z = -this.turn * (Math.PI / 2)
     this.field.uniforms.u_time.value = (this.time * Math.PI * 2) / PERIOD
     this.draw()
   }
