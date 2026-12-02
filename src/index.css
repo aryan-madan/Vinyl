@@ -1,6 +1,6 @@
 @import url('https://api.fontshare.com/v2/css?f[]=azeret-mono@400,500,700,800&display=swap');
 @import url('https://api.fontshare.com/v2/css?f[]=clash-display@700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Strichpunkt+Sans:wdth,wght@200,500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Strichpunkt+Sans:wdth@200&display=swap');
 @import 'tailwindcss';
 
 :root {

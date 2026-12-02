@@ -17,7 +17,7 @@ function App() {
   const [view, setview] = useState(0)
   const [back, setback] = useState(0)
   const [finish, setfinish] = useState('color')
-  const [type, settype] = useState('system')
+  const [type, settype] = useState('strich')
   const [frame, setframe] = useState(0)
   const [spin, setspin] = useState(true)
   const [songon, setsongon] = useState(true)
@@ -33,7 +33,7 @@ function App() {
   const size = ratios[frame]
 
   useEffect(() => {
-    document.fonts.load(`500 64px 'Strichpunkt Sans'`).catch(() => {})
+    document.fonts.load(`400 64px 'Strichpunkt Sans'`).catch(() => {})
   }, [])
 
   async function find(term: string) {

@@ -19,7 +19,7 @@ export function Wrapped() {
   const [active, setactive] = useState('')
   const [frame, setframe] = useState(0)
   const [spin, setspin] = useState(true)
-  const [type, settype] = useState('system')
+  const [type, settype] = useState('strich')
   const [view, setview] = useState('showcase')
   const [loop, setloop] = useState(1)
   const [busy, setbusy] = useState('')

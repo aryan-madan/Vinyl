@@ -3,7 +3,7 @@ import { Disc } from './record'
 import { Sleeve } from './sleeve'
 import { image, plain, plate, soft, wash } from './palette'
 import { layouts, views } from './views'
-import { faces, pick } from './faces'
+import { pick } from './faces'
 import type { View } from './views'
 
 const SPEED = Math.PI / 2
@@ -57,7 +57,7 @@ export class Stage {
   private artist = ''
   private songon = true
   private artiston = true
-  private face = faces[0]
+  private face = pick('strich')
   private disc = new Disc()
   private sleeve = new Sleeve()
   private clock = new Clock()
@@ -165,7 +165,7 @@ export class Stage {
   typeface(key: string) {
     this.face = pick(key)
     this.write()
-    if (this.face.key !== 'system') document.fonts.load(`500 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
+    if (this.face.key !== 'system') document.fonts.load(`400 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
   }
 
   span(loops: number) {

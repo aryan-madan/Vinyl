@@ -12,7 +12,6 @@ import { pick } from './faces'
 import type { Face } from './faces'
 
 const PERIOD = 12
-const MONO = "'Azeret Mono', monospace"
 
 const VERT = `
 varying vec2 v_uv;
@@ -150,7 +149,7 @@ export class Card {
   private paper: HTMLCanvasElement
   private papermap: CanvasTexture
   private hue = 0x5c5f70
-  private face: Face = pick('system')
+  private face: Face = pick('strich')
   private total: Total = { minutes: 0, genre: '', songs: [], artists: [], services: [] }
   private labelsize = 1600
   private aspect = 9 / 16
@@ -234,9 +233,7 @@ export class Card {
     this.resize()
     this.shape()
     this.write()
-    Promise.all([document.fonts.load(`500 64px 'Strichpunkt Sans'`), document.fonts.load(`400 64px ${MONO}`)])
-      .then(() => this.write())
-      .catch(() => {})
+    document.fonts.load(`400 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
     this.renderer.setAnimationLoop(this.tick)
   }
 
@@ -259,7 +256,7 @@ export class Card {
   typeface(key: string) {
     this.face = pick(key)
     this.write()
-    document.fonts.load(`500 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
+    document.fonts.load(`400 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
   }
 
   play(on: boolean) {
@@ -381,7 +378,8 @@ export class Card {
     const white = (alpha: number) => `rgba(255,255,255,${alpha})`
     const pad = w * 0.067
     const gap = w * 0.53
-    const room = w * 0.53 - pad - h * 0.02
+    const left = gap - pad - h * 0.02
+    const right = w - pad - gap - h * 0.02
     ctx.textBaseline = 'alphabetic'
 
     const shade = ctx.createLinearGradient(0, h * 0.22, 0, h * 0.62)
@@ -393,13 +391,13 @@ export class Card {
 
     const title = (text: string, x: number, y: number) => {
       ctx.textAlign = 'left'
-      ctx.font = `400 ${h * 0.0135}px ${MONO}`
-      ctx.fillStyle = white(0.55)
-      spread(ctx, text, x, y, h * 0.0026)
+      ctx.font = `400 ${h * 0.0135}px ${face.stack}`
+      ctx.fillStyle = white(0.5)
+      spread(ctx, text, x, y, h * 0.0013)
       ctx.textAlign = 'left'
     }
 
-    const list = (items: string[], x: number, y0: number, name: string) => {
+    const list = (items: string[], x: number, y0: number, name: string, wide: number) => {
       title(name, x, y0)
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
@@ -409,21 +407,21 @@ export class Card {
         ctx.textAlign = 'left'
         ctx.fillText(String(index + 1), x, y)
         ctx.fillStyle = white(0.94)
-        ctx.fillText(clip(ctx, item.toUpperCase(), room - h * 0.026), x + h * 0.026, y)
+        ctx.fillText(clip(ctx, item, wide - h * 0.026), x + h * 0.026, y)
       })
     }
 
     const rows1 = rows(total.artists)
     const rows2 = rows(total.songs)
-    list(rows1, pad, h * 0.545, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS')
-    list(rows2, gap, h * 0.545, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS')
+    list(rows1, pad, h * 0.545, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS', left)
+    list(rows2, gap, h * 0.545, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS', right)
 
     const stat = h * 0.048
     title('MINUTES LISTENED', pad, h * 0.742)
     let size = stat
     const minutes = total.minutes > 0 ? digits(total.minutes) : '—'
     ctx.font = `700 ${size}px ${face.stack}`
-    while (size > h * 0.022 && ctx.measureText(minutes).width > room) {
+    while (size > h * 0.022 && ctx.measureText(minutes).width > left) {
       size -= h * 0.002
       ctx.font = `700 ${size}px ${face.stack}`
     }
@@ -432,15 +430,15 @@ export class Card {
     ctx.fillText(minutes, pad, h * 0.798)
 
     title('TOP GENRE', gap, h * 0.742)
-    let scale = stat
-    const genre = total.genre ? total.genre.toUpperCase() : '—'
+    let scale = h * 0.032
+    const genre = total.genre || '—'
     ctx.font = `700 ${scale}px ${face.stack}`
-    while (scale > h * 0.022 && ctx.measureText(genre).width > room) {
+    while (scale > h * 0.022 && ctx.measureText(genre).width > right) {
       scale -= h * 0.002
       ctx.font = `700 ${scale}px ${face.stack}`
     }
     ctx.fillStyle = '#fff'
-    ctx.fillText(clip(ctx, genre, room), gap, h * 0.798)
+    ctx.fillText(clip(ctx, genre, right), gap, h * 0.798)
 
     let at = pad
     for (const item of total.services) {
@@ -449,7 +447,7 @@ export class Card {
     }
 
     ctx.textAlign = 'right'
-    ctx.font = `700 ${h * 0.026}px 'Clash Display', sans-serif`
+    ctx.font = `700 ${h * 0.026}px ${face.stack}`
     ctx.fillStyle = '#fff'
     ctx.fillText('VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955)
 
