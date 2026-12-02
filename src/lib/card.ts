@@ -89,27 +89,10 @@ function tier(color: number, level: number) {
   return new Color().setRGB((r * level) / top, (g * level) / top, (b * level) / top)
 }
 
-const STRETCH = ['ultra-expanded', 'extra-expanded', 'expanded', 'semi-expanded', 'normal', 'semi-condensed', 'condensed']
+const WIDE = 1.26
 
-let ruler: HTMLSpanElement | null = null
-
-function measure(text: string, size: number, weight: number, stack: string, wide: string) {
-  if (!ruler) {
-    ruler = document.createElement('span')
-    ruler.style.cssText = 'position:absolute;top:-9999px;left:-9999px;visibility:hidden;white-space:pre'
-    document.body.appendChild(ruler)
-  }
-  ruler.style.fontFamily = stack
-  ruler.style.fontSize = `${size}px`
-  ruler.style.fontWeight = `${weight}`
-  ruler.style.fontStretch = wide
-  ruler.textContent = text
-  return ruler.getBoundingClientRect().width
-}
-
-function style(ctx: CanvasRenderingContext2D, size: number, weight: number, stack: string, wide: string) {
+function style(ctx: CanvasRenderingContext2D, size: number, weight: number, stack: string) {
   ctx.font = `${weight} ${size}px ${stack}`
-  ;(ctx as unknown as { fontStretch: string }).fontStretch = wide
 }
 
 function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number) {
@@ -122,17 +105,16 @@ function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
 
 function place(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string, max: number, align = 'left') {
   if (!text) return
-  let wide = STRETCH[STRETCH.length - 1]
-  for (const value of STRETCH) {
-    if (measure(text, size, weight, stack, value) <= max * 0.97) {
-      wide = value
-      break
-    }
-  }
-  style(ctx, size, weight, stack, wide)
+  style(ctx, size, weight, stack)
+  const base = ctx.measureText(text).width || 1
+  const scale = Math.min(WIDE, (max * 0.97) / base)
+  const at = align === 'right' ? x - base * scale : x
+  ctx.save()
   ctx.textAlign = 'left'
-  const at = align === 'right' ? x - ctx.measureText(text).width : x
-  ctx.fillText(text, at, y)
+  ctx.translate(at, y)
+  ctx.scale(scale, 1)
+  ctx.fillText(text, 0, 0)
+  ctx.restore()
 }
 
 function clip(ctx: CanvasRenderingContext2D, text: string, max: number) {
@@ -431,7 +413,7 @@ export class Card {
     const title = (text: string, x: number, y: number, max: number) => {
       ctx.textAlign = 'left'
       ctx.fillStyle = white(0.5)
-      style(ctx, h * 0.0135, 400, face.stack, 'normal')
+      style(ctx, h * 0.0135, 400, face.stack)
       spread(ctx, clip(ctx, text, max), x, y, gap)
       ctx.textAlign = 'left'
     }
@@ -441,10 +423,8 @@ export class Card {
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
         const y = y0 + h * 0.034 + index * h * 0.026
-        style(ctx, h * 0.0175, 500, face.stack, STRETCH[0])
         ctx.fillStyle = white(0.45)
-        ctx.textAlign = 'left'
-        ctx.fillText(String(index + 1), x, y)
+        place(ctx, String(index + 1), x, y, h * 0.0175, 500, face.stack, h * 0.024)
         ctx.fillStyle = white(0.94)
         place(ctx, item, x + h * 0.026, y, h * 0.0175, 500, face.stack, wide - h * 0.026)
       })
