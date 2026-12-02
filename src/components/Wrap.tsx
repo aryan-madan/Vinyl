@@ -8,11 +8,12 @@ type Props = {
   stage: RefObject<Card | null>
   tune: Tune | null
   total: Total
+  type: string
   frame: { width: number; height: number }
   spin: boolean
 }
 
-export function Wrap({ stage, tune, total, frame, spin }: Props) {
+export function Wrap({ stage, tune, total, type, frame, spin }: Props) {
   const holder = useRef<HTMLDivElement>(null)
   const [ready, setready] = useState(false)
   const [note, setnote] = useState('')
@@ -54,6 +55,7 @@ export function Wrap({ stage, tune, total, frame, spin }: Props) {
 
   useEffect(() => { if (ready) stage.current?.stats(total) }, [ready, stage, total])
   useEffect(() => { if (ready) stage.current?.frame(frame.width, frame.height) }, [ready, stage, frame])
+  useEffect(() => { if (ready) stage.current?.typeface(type) }, [ready, stage, type])
   useEffect(() => { if (ready) stage.current?.play(spin) }, [ready, stage, spin])
 
   return (

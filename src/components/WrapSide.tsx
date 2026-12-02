@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { services } from '../lib/services'
+import { faces } from '../lib/faces'
 import { digits } from '../lib/stats'
 import type { Field, Part } from '../lib/stats'
 import type { Tune } from '../lib/data'
@@ -16,6 +17,8 @@ type Props = {
   tune: Tune | null
   spin: boolean
   setspin: (on: boolean) => void
+  type: string
+  settype: (type: string) => void
   frame: number
   setframe: (frame: number) => void
   loop: number
@@ -30,6 +33,7 @@ const loops = [1, 2, 3]
 const mobileTabs = [
   { key: 'services', label: 'SERVICES' },
   { key: 'song', label: 'SONG' },
+  { key: 'text', label: 'TEXT' },
   { key: 'frame', label: 'FRAME' },
   { key: 'loop', label: 'LOOP' },
   { key: 'export', label: 'EXPORT' },
@@ -39,7 +43,7 @@ function Icon({ path }: { path: string }) {
   return <svg className="svcicon" viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
 }
 
-export function WrapSide({ parts, active, setactive, edit, add, drop, tune, spin, setspin, frame, setframe, loop, setloop, busy, progress, note, run }: Props) {
+export function WrapSide({ parts, active, setactive, edit, add, drop, tune, spin, setspin, type, settype, frame, setframe, loop, setloop, busy, progress, note, run }: Props) {
   const [mobileTab, setmobileTab] = useState('services')
   const chosen = parts.find((part) => part.key === active)
   const spare = services.filter((item) => !parts.some((part) => part.key === item.key))
@@ -79,6 +83,11 @@ export function WrapSide({ parts, active, setactive, edit, add, drop, tune, spin
         <h2>SONG</h2>
         <p className="listrow helprow">{tune ? `${tune.song} — ${tune.artist}`.toUpperCase() : 'SEARCH A SONG ABOVE'}</p>
         <button className={`listrow ${spin ? 'active' : ''}`} onClick={() => setspin(!spin)}><span>SPIN RECORD</span><span className="rowvalue">{spin ? 'ON' : 'OFF'}</span></button>
+      </section>
+      <section className={`group mobile-panel ${mobileTab === 'text' ? 'mobile-active' : ''}`} data-panel="text" id="mobile-panel-text" role="tabpanel" aria-labelledby="mobile-tab-text">
+        <h2>TEXT</h2>
+        <p className="sidelabel">TYPEFACE</p>
+        {faces.map((item) => <button className={`listrow ${type === item.key ? 'active' : ''}`} key={item.key} onClick={() => settype(item.key)}><span>{item.name}</span></button>)}
       </section>
       <section className={`group mobile-panel ${mobileTab === 'frame' ? 'mobile-active' : ''}`} data-panel="frame" id="mobile-panel-frame" role="tabpanel" aria-labelledby="mobile-tab-frame">
         <h2>FRAME</h2>
