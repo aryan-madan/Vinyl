@@ -99,17 +99,12 @@ function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
   }
 }
 
-function fit(ctx: CanvasRenderingContext2D, text: string, size: number, weight: number, stack: string, max: number) {
-  ctx.font = `${weight} ${size}px ${stack}`
-  const wide = ctx.measureText(text).width
-  return wide > max ? Math.max(0.62, max / wide) : 1
-}
-
 function place(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string, max: number) {
+  ctx.font = `${weight} ${size}px ${stack}`
   let label = text
-  const squeeze = fit(ctx, label, size, weight, stack, max)
-  if (squeeze < 0.8) label = clip(ctx, label, max / squeeze)
-  draw(ctx, label, x, y, squeeze)
+  const scale = Math.min(WIDE, (max * 0.97) / (ctx.measureText(label).width || 1))
+  if (scale < 0.8) label = clip(ctx, label, max / scale)
+  draw(ctx, label, x, y, scale)
 }
 
 function draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, wide: number) {
@@ -436,7 +431,7 @@ export class Card {
         ctx.font = `500 ${h * 0.0175}px ${face.stack}`
         ctx.fillStyle = white(0.45)
         ctx.textAlign = 'left'
-        ctx.fillText(String(index + 1), x, y)
+        draw(ctx, String(index + 1), x, y, WIDE)
         ctx.fillStyle = white(0.94)
         place(ctx, item, x + h * 0.026, y, h * 0.0175, 500, face.stack, wide - h * 0.026)
       })
