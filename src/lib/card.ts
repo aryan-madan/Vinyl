@@ -89,6 +89,8 @@ function tier(color: number, level: number) {
   return new Color().setRGB((r * level) / top, (g * level) / top, (b * level) / top)
 }
 
+const WIDE = 1.26
+
 function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number) {
   let at = x
   for (const char of text) {
@@ -416,11 +418,14 @@ export class Card {
     ctx.fillRect(0, h * 0.22, w, h * 0.78)
 
     const title = (text: string, x: number, y: number) => {
+      ctx.save()
       ctx.textAlign = 'left'
       ctx.font = `400 ${h * 0.0135}px ${face.stack}`
       ctx.fillStyle = white(0.5)
-      spread(ctx, text, x, y, h * 0.0013)
-      ctx.textAlign = 'left'
+      ctx.translate(x, y)
+      ctx.scale(WIDE, 1)
+      spread(ctx, text, 0, 0, h * 0.0013)
+      ctx.restore()
     }
 
     const list = (items: string[], x: number, y0: number, name: string, wide: number) => {
@@ -465,10 +470,10 @@ export class Card {
     place(ctx, genre, gap, h * 0.812, stat, 500, face.stack, right)
 
 
-    ctx.textAlign = 'right'
     ctx.font = `400 ${h * 0.026}px ${face.stack}`
     ctx.fillStyle = white(0.78)
-    ctx.fillText('VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955)
+    const url = 'VINYL.ARYAN.AM/WRAPPED'
+    draw(ctx, url, w - pad - ctx.measureText(url).width * WIDE, h * 0.955, WIDE)
 
     this.papermap.needsUpdate = true
   }
