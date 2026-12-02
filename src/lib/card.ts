@@ -97,6 +97,32 @@ function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
   }
 }
 
+function fit(ctx: CanvasRenderingContext2D, text: string, size: number, weight: number, stack: string, max: number) {
+  ctx.font = `${weight} ${size}px ${stack}`
+  const wide = ctx.measureText(text).width
+  return wide > max ? Math.max(0.62, max / wide) : 1
+}
+
+function place(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string, max: number) {
+  let label = text
+  const squeeze = fit(ctx, label, size, weight, stack, max)
+  if (squeeze < 0.8) label = clip(ctx, label, max / squeeze)
+  draw(ctx, label, x, y, squeeze)
+}
+
+function draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, wide: number) {
+  if (wide === 1) {
+    ctx.fillText(text, x, y)
+    return
+  }
+  ctx.save()
+  ctx.textAlign = 'left'
+  ctx.translate(x, y)
+  ctx.scale(wide, 1)
+  ctx.fillText(text, 0, 0)
+  ctx.restore()
+}
+
 function clip(ctx: CanvasRenderingContext2D, text: string, max: number) {
   if (ctx.measureText(text).width <= max) return text
   let out = text
@@ -402,12 +428,12 @@ export class Card {
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
         const y = y0 + h * 0.034 + index * h * 0.026
-        ctx.font = `400 ${h * 0.0175}px ${face.stack}`
+        ctx.font = `500 ${h * 0.0175}px ${face.stack}`
         ctx.fillStyle = white(0.45)
         ctx.textAlign = 'left'
         ctx.fillText(String(index + 1), x, y)
         ctx.fillStyle = white(0.94)
-        ctx.fillText(clip(ctx, item, wide - h * 0.026), x + h * 0.026, y)
+        place(ctx, item, x + h * 0.026, y, h * 0.0175, 500, face.stack, wide - h * 0.026)
       })
     }
 
@@ -428,31 +454,19 @@ export class Card {
 
     const stat = h * 0.032
     title('MINUTES LISTENED', pad, h * 0.762)
-    let size = stat
-    const minutes = total.minutes > 0 ? digits(total.minutes) : '—'
-    ctx.font = `400 ${size}px ${face.stack}`
-    while (size > h * 0.022 && ctx.measureText(minutes).width > left) {
-      size -= h * 0.002
-      ctx.font = `400 ${size}px ${face.stack}`
-    }
+    const minutes = total.minutes > 0 ? digits(total.minutes) : ''
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
-    ctx.fillText(minutes, pad, h * 0.812)
+    place(ctx, minutes, pad, h * 0.812, stat, 500, face.stack, left)
 
     title('TOP GENRE', gap, h * 0.762)
-    let scale = h * 0.032
-    const genre = total.genre || '—'
-    ctx.font = `400 ${scale}px ${face.stack}`
-    while (scale > h * 0.022 && ctx.measureText(genre).width > right) {
-      scale -= h * 0.002
-      ctx.font = `400 ${scale}px ${face.stack}`
-    }
+    const genre = total.genre
     ctx.fillStyle = '#fff'
-    ctx.fillText(clip(ctx, genre, right), gap, h * 0.812)
+    place(ctx, genre, gap, h * 0.812, stat, 500, face.stack, right)
 
 
     ctx.textAlign = 'right'
-    ctx.font = `700 ${h * 0.026}px ${face.stack}`
+    ctx.font = `400 ${h * 0.026}px ${face.stack}`
     ctx.fillStyle = '#fff'
     ctx.fillText('VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955)
 
