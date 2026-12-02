@@ -89,10 +89,28 @@ function tier(color: number, level: number) {
   return new Color().setRGB((r * level) / top, (g * level) / top, (b * level) / top)
 }
 
+const STRETCH = ['ultra-expanded', 'extra-expanded', 'expanded', 'semi-expanded', 'normal']
 const WIDE = 1.26
 
-function style(ctx: CanvasRenderingContext2D, size: number, weight: number, stack: string) {
+let ruler: HTMLSpanElement | null = null
+
+function measure(text: string, size: number, weight: number, stack: string, wide: string) {
+  if (!ruler) {
+    ruler = document.createElement('span')
+    ruler.style.cssText = 'position:absolute;top:-9999px;left:-9999px;visibility:hidden;white-space:pre'
+    document.body.appendChild(ruler)
+  }
+  ruler.style.fontFamily = stack
+  ruler.style.fontSize = `${size}px`
+  ruler.style.fontWeight = `${weight}`
+  ruler.style.fontStretch = wide
+  ruler.textContent = text
+  return ruler.getBoundingClientRect().width
+}
+
+function style(ctx: CanvasRenderingContext2D, size: number, weight: number, stack: string, wide = 'normal') {
   ctx.font = `${weight} ${size}px ${stack}`
+  ;(ctx as unknown as { fontStretch: string }).fontStretch = wide
 }
 
 function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number) {
@@ -103,16 +121,27 @@ function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
   }
 }
 
-function place(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string, max: number, align = 'left') {
+function place(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string, max: number) {
   if (!text) return
+  let wide = STRETCH[STRETCH.length - 1]
+  for (const value of STRETCH) {
+    if (measure(text, size, weight, stack, value) <= max * 0.97) {
+      wide = value
+      break
+    }
+  }
+  style(ctx, size, weight, stack, wide)
+  ctx.textAlign = 'left'
+  ctx.fillText(text, x, y)
+}
+
+function stretch(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string) {
   style(ctx, size, weight, stack)
   const base = ctx.measureText(text).width || 1
-  const scale = Math.min(WIDE, (max * 0.97) / base)
-  const at = align === 'right' ? x - base * scale : x
   ctx.save()
   ctx.textAlign = 'left'
-  ctx.translate(at, y)
-  ctx.scale(scale, 1)
+  ctx.translate(x - base * WIDE, y)
+  ctx.scale(WIDE, 1)
   ctx.fillText(text, 0, 0)
   ctx.restore()
 }
@@ -450,7 +479,7 @@ export class Card {
     const minutes = total.minutes > 0 ? digits(total.minutes) : ''
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
-    place(ctx, minutes, pad, h * 0.812, stat, 500, face.stack, left, 'left')
+    place(ctx, minutes, pad, h * 0.812, stat, 500, face.stack, left)
 
     title('TOP GENRE', col, h * 0.762, right)
     const genre = total.genre
@@ -463,7 +492,7 @@ export class Card {
     ctx.rect(0, 0, w - pad + h * 0.01, h)
     ctx.clip()
     ctx.fillStyle = white(0.78)
-    place(ctx, 'VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955, h * 0.026, 500, face.stack, w - pad * 2, 'right')
+    stretch(ctx, 'VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955, h * 0.026, 500, face.stack)
     ctx.restore()
 
     this.papermap.needsUpdate = true
