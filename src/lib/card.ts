@@ -89,6 +89,26 @@ function tier(color: number, level: number) {
   return new Color().setRGB((r * level) / top, (g * level) / top, (b * level) / top)
 }
 
+const STRETCH = ['ultra-expanded', 'extra-expanded', 'expanded', 'semi-expanded', 'normal', 'semi-condensed', 'condensed']
+
+function style(ctx: CanvasRenderingContext2D, size: number, weight: number, stack: string, wide: string) {
+  ctx.font = `${weight} ${size}px ${stack}`
+  ;(ctx as unknown as { fontStretch: string }).fontStretch = wide
+}
+
+function spaced(ctx: CanvasRenderingContext2D, text: string, gap: number) {
+  let total = 0
+  for (const char of text) total += ctx.measureText(char).width + gap
+  return Math.max(0, total - gap)
+}
+
+function fit(ctx: CanvasRenderingContext2D, text: string, size: number, weight: number, stack: string, max: number, gap = 0) {
+  for (const wide of STRETCH) {
+    style(ctx, size, weight, stack, wide)
+    if ((gap ? spaced(ctx, text, gap) : ctx.measureText(text).width) <= max) return
+  }
+}
+
 function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number) {
   let at = x
   for (const char of text) {
@@ -97,30 +117,9 @@ function spread(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
   }
 }
 
-function fit(ctx: CanvasRenderingContext2D, text: string, size: number, weight: number, stack: string, max: number) {
-  ctx.font = `${weight} ${size}px ${stack}`
-  const wide = ctx.measureText(text).width
-  return wide > max ? Math.max(0.62, max / wide) : 1
-}
-
 function place(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, stack: string, max: number) {
-  let label = text
-  const squeeze = fit(ctx, label, size, weight, stack, max)
-  if (squeeze < 0.8) label = clip(ctx, label, max / squeeze)
-  draw(ctx, label, x, y, squeeze)
-}
-
-function draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, wide: number) {
-  if (wide === 1) {
-    ctx.fillText(text, x, y)
-    return
-  }
-  ctx.save()
-  ctx.textAlign = 'left'
-  ctx.translate(x, y)
-  ctx.scale(wide, 1)
-  ctx.fillText(text, 0, 0)
-  ctx.restore()
+  fit(ctx, text, size, weight, stack, max)
+  ctx.fillText(clip(ctx, text, max), x, y)
 }
 
 function clip(ctx: CanvasRenderingContext2D, text: string, max: number) {
@@ -403,9 +402,9 @@ export class Card {
     const face = this.face
     const white = (alpha: number) => `rgba(255,255,255,${alpha})`
     const pad = w * 0.067
-    const gap = w * 0.53
-    const left = gap - pad - h * 0.02
-    const right = w - pad - gap - h * 0.02
+    const col = w * 0.53
+    const left = col - pad - h * 0.02
+    const right = w - pad - col - h * 0.02
     ctx.textBaseline = 'alphabetic'
 
     const shade = ctx.createLinearGradient(0, h * 0.22, 0, h * 0.62)
@@ -415,20 +414,21 @@ export class Card {
     ctx.fillStyle = shade
     ctx.fillRect(0, h * 0.22, w, h * 0.78)
 
-    const title = (text: string, x: number, y: number) => {
+    const gap = h * 0.0013
+    const title = (text: string, x: number, y: number, max: number) => {
       ctx.textAlign = 'left'
-      ctx.font = `400 ${h * 0.0135}px ${face.stack}`
       ctx.fillStyle = white(0.5)
-      spread(ctx, text, x, y, h * 0.0013)
+      fit(ctx, text, h * 0.0135, 400, face.stack, max, gap)
+      spread(ctx, text, x, y, gap)
       ctx.textAlign = 'left'
     }
 
     const list = (items: string[], x: number, y0: number, name: string, wide: number) => {
-      title(name, x, y0)
+      title(name, x, y0, wide)
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
         const y = y0 + h * 0.034 + index * h * 0.026
-        ctx.font = `500 ${h * 0.0175}px ${face.stack}`
+        style(ctx, h * 0.0175, 500, face.stack, STRETCH[0])
         ctx.fillStyle = white(0.45)
         ctx.textAlign = 'left'
         ctx.fillText(String(index + 1), x, y)
@@ -440,7 +440,7 @@ export class Card {
     const rows1 = rows(total.artists)
     const rows2 = rows(total.songs)
     if (total.services.length) {
-      title('PLATFORMS', pad, h * 0.505)
+      title('PLATFORMS', pad, h * 0.505, left)
       const icon = h * 0.022
       let at = pad
       for (const item of total.services) {
@@ -450,25 +450,26 @@ export class Card {
     }
 
     list(rows1, pad, h * 0.585, rows1.length === 1 ? 'TOP ARTIST' : 'TOP ARTISTS', left)
-    list(rows2, gap, h * 0.585, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS', right)
+    list(rows2, col, h * 0.585, rows2.length === 1 ? 'TOP SONG' : 'TOP SONGS', right)
 
     const stat = h * 0.032
-    title('MINUTES LISTENED', pad, h * 0.762)
+    title('MINUTES LISTENED', pad, h * 0.762, left)
     const minutes = total.minutes > 0 ? digits(total.minutes) : ''
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
     place(ctx, minutes, pad, h * 0.812, stat, 500, face.stack, left)
 
-    title('TOP GENRE', gap, h * 0.762)
+    title('TOP GENRE', col, h * 0.762, right)
     const genre = total.genre
     ctx.fillStyle = '#fff'
-    place(ctx, genre, gap, h * 0.812, stat, 500, face.stack, right)
+    place(ctx, genre, col, h * 0.812, stat, 500, face.stack, right)
 
 
     ctx.textAlign = 'right'
-    ctx.font = `400 ${h * 0.026}px ${face.stack}`
     ctx.fillStyle = '#fff'
-    ctx.fillText('VINYL.ARYAN.AM/WRAPPED', w - pad, h * 0.955)
+    const url = 'VINYL.ARYAN.AM/WRAPPED'
+    fit(ctx, url, h * 0.026, 500, face.stack, w - pad * 2)
+    ctx.fillText(clip(ctx, url, w - pad * 2), w - pad, h * 0.955)
 
     this.papermap.needsUpdate = true
   }
