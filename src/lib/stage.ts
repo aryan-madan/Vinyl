@@ -165,7 +165,7 @@ export class Stage {
   typeface(key: string) {
     this.face = pick(key)
     this.write()
-    if (this.face.key !== 'system') document.fonts.load(`400 64px 'Strichpunkt Sans'`).then(() => this.write()).catch(() => {})
+    if (this.face.key !== 'system') Promise.all([document.fonts.load(`400 64px 'Strichpunkt Sans'`), document.fonts.load(`500 64px 'Strichpunkt Sans'`)]).then(() => this.write()).catch(() => {})
   }
 
   span(loops: number) {

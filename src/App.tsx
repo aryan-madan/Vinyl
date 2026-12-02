@@ -34,6 +34,7 @@ function App() {
 
   useEffect(() => {
     document.fonts.load(`400 64px 'Strichpunkt Sans'`).catch(() => {})
+    document.fonts.load(`500 64px 'Strichpunkt Sans'`).catch(() => {})
   }, [])
 
   async function find(term: string) {

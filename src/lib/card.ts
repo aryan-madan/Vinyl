@@ -440,10 +440,12 @@ export class Card {
     ctx.fillStyle = '#fff'
     ctx.fillText(clip(ctx, genre, right), gap, h * 0.798)
 
-    let at = pad
+    const icon = h * 0.022
+    const wide = total.services.length * icon + Math.max(0, total.services.length - 1) * icon * 0.45
+    let at = w / 2 - wide / 2
     for (const item of total.services) {
-      mark(ctx, item.icon, at, h * 0.932, h * 0.026, white(0.7))
-      at += h * 0.039
+      mark(ctx, item.icon, at, h * 0.508, icon, white(0.6))
+      at += icon * 1.45
     }
 
     ctx.textAlign = 'right'
