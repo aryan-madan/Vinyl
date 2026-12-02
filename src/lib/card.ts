@@ -402,7 +402,7 @@ export class Card {
       const band = items.length ? items : ['—']
       band.forEach((item, index) => {
         const y = y0 + h * 0.034 + index * h * 0.026
-        ctx.font = `700 ${h * 0.0175}px ${face.stack}`
+        ctx.font = `400 ${h * 0.0175}px ${face.stack}`
         ctx.fillStyle = white(0.45)
         ctx.textAlign = 'left'
         ctx.fillText(String(index + 1), x, y)
@@ -430,10 +430,10 @@ export class Card {
     title('MINUTES LISTENED', pad, h * 0.762)
     let size = stat
     const minutes = total.minutes > 0 ? digits(total.minutes) : '—'
-    ctx.font = `700 ${size}px ${face.stack}`
+    ctx.font = `400 ${size}px ${face.stack}`
     while (size > h * 0.022 && ctx.measureText(minutes).width > left) {
       size -= h * 0.002
-      ctx.font = `700 ${size}px ${face.stack}`
+      ctx.font = `400 ${size}px ${face.stack}`
     }
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
@@ -442,10 +442,10 @@ export class Card {
     title('TOP GENRE', gap, h * 0.762)
     let scale = h * 0.032
     const genre = total.genre || '—'
-    ctx.font = `700 ${scale}px ${face.stack}`
+    ctx.font = `400 ${scale}px ${face.stack}`
     while (scale > h * 0.022 && ctx.measureText(genre).width > right) {
       scale -= h * 0.002
-      ctx.font = `700 ${scale}px ${face.stack}`
+      ctx.font = `400 ${scale}px ${face.stack}`
     }
     ctx.fillStyle = '#fff'
     ctx.fillText(clip(ctx, genre, right), gap, h * 0.812)
